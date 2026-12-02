@@ -71,7 +71,7 @@ void processSerialCommand() {
   if (serialCommandOverflow) {
     Serial.println("ERR:COMMAND_TOO_LONG");
   } else if (serialCommandLength > 0) {
-    serialCommand[serialCommandLength] = '\\0';
+    serialCommand[serialCommandLength] = '\0';
     if (strcmp(serialCommand, "LED1:1") == 0) {
       digitalWrite(led, HIGH);
     } else if (strcmp(serialCommand, "LED1:0") == 0) {
@@ -99,7 +99,7 @@ void processSerialInput() {
     }
 
     // Ignora CR/LF vazio e finaliza comandos textuais completos.
-    if (incoming == '\\r' || incoming == '\\n') {
+    if (incoming == '\r' || incoming == '\n') {
       processSerialCommand();
       continue;
     }
