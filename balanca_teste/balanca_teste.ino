@@ -60,6 +60,60 @@ float num;
 
 int analogPin = A0;
 
+// Comandos textuais são delimitados por CR/LF. O buffer fixo evita
+// alocação dinâmica de String durante a recepção serial.
+constexpr size_t SERIAL_COMMAND_CAPACITY = 16;
+char serialCommand[SERIAL_COMMAND_CAPACITY];
+size_t serialCommandLength = 0;
+bool serialCommandOverflow = false;
+
+void processSerialCommand() {
+  if (serialCommandOverflow) {
+    Serial.println("ERR:COMMAND_TOO_LONG");
+  } else if (serialCommandLength > 0) {
+    serialCommand[serialCommandLength] = '\\0';
+    if (strcmp(serialCommand, "LED1:1") == 0) {
+      digitalWrite(led, HIGH);
+    } else if (strcmp(serialCommand, "LED1:0") == 0) {
+      digitalWrite(led, LOW);
+    } else {
+      Serial.println("ERR:UNKNOWN_COMMAND");
+    }
+  }
+
+  serialCommandLength = 0;
+  serialCommandOverflow = false;
+}
+
+void processSerialInput() {
+  while (Serial.available() > 0) {
+    const int incoming = Serial.read();
+    if (incoming < 0) return;
+
+    // ENQ é um comando binário independente e recebe a resposta Toledo.
+    if (incoming == ENQ) {
+      Serial.write(STX);
+      Serial.print(AComando);
+      Serial.write(ETX);
+      continue;
+    }
+
+    // Ignora CR/LF vazio e finaliza comandos textuais completos.
+    if (incoming == '\\r' || incoming == '\\n') {
+      processSerialCommand();
+      continue;
+    }
+
+    if (serialCommandOverflow) continue;
+
+    if (serialCommandLength < SERIAL_COMMAND_CAPACITY - 1) {
+      serialCommand[serialCommandLength++] = static_cast<char>(incoming);
+    } else {
+      serialCommandOverflow = true;
+    }
+  }
+}
+
 void loop() {
 
   delay(100);
@@ -101,27 +155,7 @@ void loop() {
     lcd.print("LEITURA BALANCA.....");
   }
 
-  // Se receber algo pela serial
-  if (Serial.available() > 0) {
-
-    // Lê toda string recebida
-    String recebido = ""; //leStringSerial();
-
-    if (Serial.read() == ENQ) {
-      Serial.write(STX);
-      Serial.print(AComando);
-      Serial.write(ETX);
-    }
-
-    if (recebido == "LED1:1") {
-      digitalWrite(led, HIGH);
-    }
-
-    if (recebido == "LED1:0") {
-      digitalWrite(led, LOW);
-    }
-  }
-
+  // Processa todos os bytes disponíveis sem bloquear o loop principal.\n  processSerialInput();\n
   lcd.setCursor(0, 1);
   String displayString = "Peso: " + String ( num , 3 );
   lcd.print(displayString);
